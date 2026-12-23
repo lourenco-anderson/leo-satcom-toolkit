@@ -1,3 +1,22 @@
+# Virtual environments
 .venv/
-*.egg-info
+
+# Python
 __pycache__/
+*.py[cod]
+
+# Packaging
+*.egg-info/
+build/
+dist/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Linting
+.ruff_cache/
+
+# Jupyter
+.ipynb_checkpoints/
