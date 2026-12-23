@@ -10,7 +10,7 @@ from leo_satcom.linkbudget import propagation
         (6e5, 2e9, 154.0314),
         (12e5, 2e9, 160.0520),
         (6e5, 12e9, 169.5944),
-        (6e5, 20e9, 174.0314),
+        (6e5, 20e9, 174.0314)
     ],
 )
 def test_free_space_path_loss_db(distance_m, frequency_hz, expected_loss_db):
@@ -30,7 +30,11 @@ def test_free_space_path_loss_invalid_input(distance_m, frequency_hz):
 
 @pytest.mark.parametrize(
     "distance_m, frequency_hz, expected_loss_db",
-    [(1e3, 1e9, 6.0206)],
+    [(1e3, 1e9, 6.0206),
+    (6e5, 2e9, 6.0206),
+    (12e5, 2e9, 6.0206),
+    (6e5, 12e9, 6.0206),
+    (6e5, 20e9, 6.0206)],
 )
 def test_free_space_path_loss_db_distance_property(
     distance_m, frequency_hz, expected_loss_db
@@ -44,7 +48,12 @@ def test_free_space_path_loss_db_distance_property(
 
 @pytest.mark.parametrize(
     "distance_m, frequency_hz, expected_loss_db",
-    [(1e3, 1e9, 6.0206)],
+    [(1e3, 1e9, 6.0206),
+    (6e5, 2e9, 6.0206),
+    (12e5, 2e9, 6.0206),
+    (6e5, 12e9, 6.0206),
+    (6e5, 20e9, 6.0206)
+    ],
 )
 def test_free_space_path_loss_db_frequency_property(
     distance_m, frequency_hz, expected_loss_db
