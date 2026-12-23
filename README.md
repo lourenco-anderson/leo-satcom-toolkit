@@ -19,10 +19,11 @@ This project is a Python-based toolkit for satellite communications. It focuses 
 - [x] Physical constants
 - [x] Power and decibel unit conversions
 - [x] Unit conversion tests
+- [X] Free-space path loss (linaer and db)
+- [X] Free-space path loss verification tests
 
 ### Planned
 
-- [ ] Free-space path loss
 - [ ] Link budget analysis
 - [ ] Noise and SNR estimation
 - [ ] Orbital geometry
