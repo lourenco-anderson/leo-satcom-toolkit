@@ -2,7 +2,6 @@ import pytest
 
 from leo_satcom.linkbudget import transmitter
 
-
 TX_SCENARIOS = [
     (1, 0, 0),
     (10, 20, 0),
