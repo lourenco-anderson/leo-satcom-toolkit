@@ -1,8 +1,8 @@
 import math
 
 import pytest
-from leo_satcom.linkbudget import receiver
 
+from leo_satcom.linkbudget import receiver
 
 RX_SCENARIO = [
     (0, 100, 0, 0),

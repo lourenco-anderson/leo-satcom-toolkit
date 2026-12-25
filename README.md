@@ -12,33 +12,59 @@ This project is a Python-based toolkit for satellite communications. It focuses 
 - Analyse different orbital scenarios.
 - Evaluate the impact of Doppler shift and noise.
 
+
 ## Features
 
 ### Implemented
 
 - [x] Physical constants
 - [x] Power and decibel unit conversions
-- [x] Unit conversion tests
-- [X] Free-space path loss (linaer and db)
-- [X] Free-space path loss verification tests
+- [x] Free-space path loss (linear and dB)
+- [x] Equivalent isotropic radiated power (EIRP)
+- [x] Received power estimation
+- [x] Thermal noise power estimation
+- [x] Noise power spectral density
+- [x] Unit and integration testing
 
 ### Planned
 
-- [ ] Link budget analysis
-- [ ] Noise and SNR estimation
+- [ ] Signal-to-noise ratio (SNR)
+- [ ] Carrier-to-noise density ratio (C/N0)
+- [ ] Energy per bit to noise density ratio (Eb/N0)
+- [ ] Link margin analysis
+- [ ] Integrated link budget analysis
 - [ ] Orbital geometry
 - [ ] Doppler shift estimation
 - [ ] Digital communication simulations
 - [ ] Performance analysis and validation
 
+
+## Project Structure
+
+
 ## Project Structure
 
 ```
-leo-satcom-toolkit
-├── docs            : Documentation
-├── src/leo_satcom  : Source files
-└── tests           : Test files
+leo-satcom-toolkit/
+├── .github/
+│   └── workflows/             # Continuous integration
+├── docs/                      # Technical documentation
+├── src/
+│   └── leo_satcom/
+│       ├── common/
+│       │   ├── constants.py    # Physical constants
+│       │   └── units.py        # Unit conversions
+│       ├── linkbudget/
+│       │   ├── propagation.py  # Propagation losses
+│       │   ├── transmitter.py  # Transmitter and EIRP
+│       │   ├── receiver.py     # Received power
+│       │   └── noise.py        # Thermal noise models
+│       └── geometry/           # Orbital geometry
+├── tests/                     # Unit and integration tests
+├── pyproject.toml             # Project configuration
+└── README.md
 ```
+
 
 ## Requirements
 
@@ -79,6 +105,7 @@ python -m pip install -e ".[dev]"
 
 ## Quick Start
 
+### Exemple 1
 To convert 2 watts to dBm, the toolkit can be used as follows:
 
 ```python
@@ -95,9 +122,86 @@ The expected output is:
 The power of 2 watts is equal to 33.01029995663981 dBm
 ```
 
+### Example 2 — Basic LEO satellite link
+
+Consider a satellite communication link operating at 2 GHz with
+a slant range of 600 km.
+
+```python
+from leo_satcom.linkbudget import (
+    propagation,
+    transmitter,
+    receiver,
+    noise,
+)
+
+# Link configuration
+distance_m = 600e3
+frequency_hz = 2e9
+
+# Transmitter configuration
+tx_power_w = 10
+tx_antenna_gain_dbi = 30
+tx_loss_db = 2
+
+# Receiver configuration
+rx_antenna_gain_dbi = 20
+rx_loss_db = 2
+
+# Noise configuration
+temperature_k = 290
+bandwidth_hz = 20e6
+
+# Calculate EIRP
+eirp_dbw = transmitter.eirp_dbw(
+    tx_power_w,
+    tx_antenna_gain_dbi,
+    tx_loss_db,
+)
+
+# Calculate free-space path loss
+fspl_db = propagation.free_space_path_loss_db(
+    distance_m,
+    frequency_hz,
+)
+
+# Calculate received power
+received_power_dbw = receiver.received_power_dbw(
+    eirp_dbw,
+    fspl_db,
+    rx_antenna_gain_dbi,
+    rx_loss_db,
+)
+
+# Calculate thermal noise power
+noise_dbw = noise.thermal_noise_dbw(
+    temperature_k,
+    bandwidth_hz,
+)
+
+# Display results
+print(f"EIRP: {eirp_dbw:.2f} dBW")
+print(f"Free-space path loss: {fspl_db:.2f} dB")
+print(f"Received power: {received_power_dbw:.2f} dBW")
+print(f"Thermal noise power: {noise_dbw:.2f} dBW")
+```
+
+Expected output:
+
+```
+EIRP: 38.00 dBW
+Free-space path loss: 154.03 dB
+Received power: -98.03 dBW
+Thermal noise power: -130.96 dBW
+```
+
+
+
 ## Testing and Validation
 
-The toolkit uses pytest to test the developed functions. The tests are designed to verify the correct implementation of these functions. Parametrized tests are used to verify the accuracy of unit conversions.
+The toolkit uses pytest to verify the numerical accuracy,
+robustness, mathematical consistency, and interoperability
+of its implemented models.
 
 ### Running the tests
 
@@ -107,15 +211,49 @@ python -m pytest -v
 
 ### Validation strategy
 
-- **Reference-value testing:** verify that known inputs produce the expected numerical results.
-- **Invalid-input testing:** verify how functions handle invalid inputs.
-- **Round-trip testing:** verify that converting between linear and decibel scales and back to the original scale using the corresponding inverse operations recovers the initial value within numerical tolerance. This approach alone does not guarantee the correctness of the functions and should be combined with reference-value tests.
+- **Reference-value testing:** verify that known inputs
+  produce the expected numerical results.
+
+- **Invalid-input testing:** verify that functions correctly
+  reject inputs outside their defined domain.
+
+- **Round-trip testing:** verify the consistency of inverse
+  operations within numerical tolerance.
+
+- **Mathematical property testing:** verify fundamental
+  mathematical and physical relationships, such as the
+  dependence of propagation losses on distance and frequency.
+
+- **Integration testing:** verify the interoperability of
+  independently developed modules and the numerical accuracy
+  of integrated satellite communication scenarios.
+
+- **Regression testing:** execute the complete test suite
+  after introducing new features or modifying existing models.
+
 
 ## Code Quality
 
 - **Linting:** `ruff check .`
 - **Formatting:** `ruff format .`
 - **Check formatting without modifying files:** `ruff format --check .`
+
+## Model Assumptions and Limitations
+
+The current implementation relies on simplified analytical
+models for satellite communication links.
+
+- Free-space propagation and line-of-sight conditions.
+- Far-field antenna operation.
+- Fixed antenna gains and transmission/reception losses.
+- Static transmitter and receiver configurations.
+- Equivalent system noise temperature provided as an input.
+- White thermal noise over the equivalent noise bandwidth.
+- No atmospheric attenuation, rain fading, or polarization
+  mismatch.
+- No interference, orbital dynamics, or Doppler compensation
+  at this stage.
+- Scalar calculations using SI units.
 
 ## Roadmap
 
@@ -134,10 +272,19 @@ python -m pytest -v
 ## References
 
 ### Physical Constants
+BIPM — The International System of Units (SI Brochure)
+
+### Propagation
+ITU-R P.525 — Calculation of free-space attenuation
 
 ### Analytical Models
+Friis transmission equation
+
+### Satellite Communications
+Satellite Communications Systems, Maral et al.
 
 ### Software Tools
+Python, pytest, Ruff
 
 ## Author
 
