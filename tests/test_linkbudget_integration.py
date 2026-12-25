@@ -36,9 +36,9 @@ def test_leo_link_received_power():
     assert received_power_dbw == pytest.approx(expected_received_power_dbw, abs=1e-4)
 
 
-def test_leo_ink_distance_property():
+def test_leo_link_distance_property():
     initial_distance_m = 600e3
-    new_distance_m = 1200e3
+    new_distance_m = 2 * initial_distance_m
     frequency_hz = 2e9
 
     tx_power_w = 10
@@ -67,5 +67,5 @@ def test_leo_ink_distance_property():
 
     # Verify the received power
     assert new_received_power_dbw - initial_received_power_dbw == pytest.approx(
-        -6.0206, rel=1e-4
+        -6.0206, abs=1e-4
     )
