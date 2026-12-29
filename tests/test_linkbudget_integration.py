@@ -1,6 +1,8 @@
 import pytest
 
 from leo_satcom.linkbudget import (
+    metrics,
+    noise,
     propagation,
     receiver,
     transmitter,
@@ -69,3 +71,125 @@ def test_leo_link_distance_property():
     assert new_received_power_dbw - initial_received_power_dbw == pytest.approx(
         -6.0206, abs=1e-4
     )
+
+
+def test_leo_link_snr():
+    # Scenario configuration
+    distance_m = 600e3
+    frequency_hz = 2e9
+
+    tx_power_w = 10
+    tx_antenna_gain_dbi = 30
+    tx_loss_db = 2
+
+    rx_antenna_gain_dbi = 20
+    rx_loss_db = 2
+
+    temperature_k = 290
+    bandwidth_hz = 20e6
+
+    expected_snr_db = 32.9335
+
+    # Calculate EIRP
+    eirp_dbw = transmitter.eirp_dbw(tx_power_w, tx_antenna_gain_dbi, tx_loss_db)
+
+    # Calculate free-space path loss
+    path_loss_db = propagation.free_space_path_loss_db(distance_m, frequency_hz)
+
+    # Calculate received power
+    received_power_dbw = receiver.received_power_dbw(
+        eirp_dbw, path_loss_db, rx_antenna_gain_dbi, rx_loss_db
+    )
+
+    # Calculate noise power
+    noise_power_dbw = noise.thermal_noise_dbw(temperature_k, bandwidth_hz)
+
+    # Calculate SNR
+    snr_db = metrics.snr_db(received_power_dbw, noise_power_dbw)
+
+    # Verify the SNR
+    assert snr_db == pytest.approx(expected_snr_db, abs=1e-4)
+
+
+def test_leo_link_snr_distance_property():
+    initial_distance_m = 600e3
+    new_distance_m = 2 * initial_distance_m
+    frequency_hz = 2e9
+
+    tx_power_w = 10
+    tx_antenna_gain_dbi = 30
+    tx_loss_db = 2
+
+    rx_antenna_gain_dbi = 20
+    rx_loss_db = 2
+
+    temperature_k = 290
+    bandwidth_hz = 20e6
+
+    # Calculate EIRP
+    eirp_dbw = transmitter.eirp_dbw(tx_power_w, tx_antenna_gain_dbi, tx_loss_db)
+
+    # Calculate free-space path loss
+    initial_path_loss_db = propagation.free_space_path_loss_db(
+        initial_distance_m, frequency_hz
+    )
+    new_path_loss_db = propagation.free_space_path_loss_db(new_distance_m, frequency_hz)
+
+    # Calculate received power
+    initial_received_power_dbw = receiver.received_power_dbw(
+        eirp_dbw, initial_path_loss_db, rx_antenna_gain_dbi, rx_loss_db
+    )
+    new_received_power_dbw = receiver.received_power_dbw(
+        eirp_dbw, new_path_loss_db, rx_antenna_gain_dbi, rx_loss_db
+    )
+
+    # Calculate noise power
+    noise_power_dbw = noise.thermal_noise_dbw(temperature_k, bandwidth_hz)
+
+    # Calculate SNR
+    initial_snr_db = metrics.snr_db(initial_received_power_dbw, noise_power_dbw)
+    new_snr_db = metrics.snr_db(new_received_power_dbw, noise_power_dbw)
+
+    # Verify the SNR
+    assert new_snr_db - initial_snr_db == pytest.approx(-6.0206, abs=1e-4)
+
+
+def test_leo_link_snr_bandwidth_property():
+    # Scenario configuration
+    distance_m = 600e3
+    frequency_hz = 2e9
+
+    tx_power_w = 10
+    tx_antenna_gain_dbi = 30
+    tx_loss_db = 2
+
+    rx_antenna_gain_dbi = 20
+    rx_loss_db = 2
+
+    temperature_k = 290
+    initial_bandwidth_hz = 20e6
+    new_bandwidth_hz = 2 * initial_bandwidth_hz
+
+    # Calculate EIRP
+    eirp_dbw = transmitter.eirp_dbw(tx_power_w, tx_antenna_gain_dbi, tx_loss_db)
+
+    # Calculate free-space path loss
+    path_loss_db = propagation.free_space_path_loss_db(distance_m, frequency_hz)
+
+    # Calculate received power
+    received_power_dbw = receiver.received_power_dbw(
+        eirp_dbw, path_loss_db, rx_antenna_gain_dbi, rx_loss_db
+    )
+
+    # Calculate noise power
+    initial_noise_power_dbw = noise.thermal_noise_dbw(
+        temperature_k, initial_bandwidth_hz
+    )
+    new_noise_power_dbw = noise.thermal_noise_dbw(temperature_k, new_bandwidth_hz)
+
+    # Calculate SNR
+    initial_snr_db = metrics.snr_db(received_power_dbw, initial_noise_power_dbw)
+    new_snr_db = metrics.snr_db(received_power_dbw, new_noise_power_dbw)
+
+    # Verify the SNR
+    assert new_snr_db - initial_snr_db == pytest.approx(-3.0103, abs=1e-4)
