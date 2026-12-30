@@ -333,3 +333,59 @@ def test_leo_link_SNR_energy_per_bit_consistency():
         snr_db + 10 * math.log10(bandwidth_hz / bit_rate_bps),
         abs=1e-4,
     )
+
+
+def test_leo_link_margin():
+    # Scenario configuration
+    distance_m = 600e3
+    frequency_hz = 2e9
+
+    tx_power_w = 10
+    tx_antenna_gain_dbi = 30
+    tx_loss_db = 2
+
+    rx_antenna_gain_dbi = 20
+    rx_loss_db = 2
+
+    temperature_k = 290
+    bit_rate_bps = 40e6
+
+    required_eb_over_n0_db = 10
+    minimum_margin_db = 3
+
+    expected_link_margin_db = 19.9232
+
+    # Calculate EIRP
+    eirp_dbw = transmitter.eirp_dbw(tx_power_w, tx_antenna_gain_dbi, tx_loss_db)
+
+    # Calculate free-space path loss
+    path_loss_db = propagation.free_space_path_loss_db(distance_m, frequency_hz)
+
+    # Calculate received power
+    received_power_dbw = receiver.received_power_dbw(
+        eirp_dbw, path_loss_db, rx_antenna_gain_dbi, rx_loss_db
+    )
+
+    # Calculate noise spectral density
+    noise_spectral_density_dbw_per_hz = noise.noise_spectral_density_dbw_per_hz(
+        temperature_k
+    )
+
+    # Calculate C/N0
+    cn0_dbhz = metrics.c_over_n0_dbhz(
+        received_power_dbw, noise_spectral_density_dbw_per_hz
+    )
+
+    # Calculate Eb/N0
+    eb_over_n0_db = metrics.eb_over_n0_db(cn0_dbhz, bit_rate_bps)
+
+    # Calculate link margin
+    link_margin_db = metrics.link_margin_db(eb_over_n0_db, required_eb_over_n0_db)
+
+    # Verify the link margin
+    assert link_margin_db == pytest.approx(expected_link_margin_db, abs=1e-4)
+
+    # Verify link feasibility
+    assert metrics.meets_link_requirements(
+        eb_over_n0_db, required_eb_over_n0_db, minimum_margin_db
+    )
