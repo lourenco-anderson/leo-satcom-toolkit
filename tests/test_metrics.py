@@ -22,6 +22,24 @@ SNR_DB_SCENARIOS = [
     (-120, -110),
     (-98.0314, -130.9649),
 ]
+
+C_OVER_N0_LINEAR_SCENARIOS = [
+    (1, 1),
+    (10, 1),
+    (1, 10),
+    (1e-10, 1e-20),
+    (2e-12, 4e-21),
+    (4e-15, 2e-21),
+]
+
+C_OVER_N0_DBHZ_SCENARIOS = [
+    (0, 0),
+    (10, 0),
+    (0, 10),
+    (-100, -200),
+    (-120, -200),
+    (-98.0314, -203.9752),
+]
 # Reference-value testing
 
 
@@ -59,6 +77,44 @@ def test_snr_db(signal_power_dbw, noise_power_dbw, expected_snr_db):
     )
 
 
+@pytest.mark.parametrize(
+    "carrier_power_w, noise_spectral_density_watt_per_hz, expected_c_over_n0_hz",
+    [
+        (1, 1, 1),
+        (10, 1, 10),
+        (1, 10, 0.1),
+        (1e-10, 1e-20, 1e10),
+        (2e-12, 4e-21, 5e8),
+        (4e-15, 2e-21, 2e6),
+    ],
+)
+def test_c_over_n0_linear(
+    carrier_power_w, noise_spectral_density_watt_per_hz, expected_c_over_n0_hz
+):
+    assert metrics.c_over_n0_linear(
+        carrier_power_w, noise_spectral_density_watt_per_hz
+    ) == pytest.approx(expected_c_over_n0_hz, rel=1e-6, abs=0.0)
+
+
+@pytest.mark.parametrize(
+    "carrier_power_dbw, noise_spectral_density_dbw_per_hz, expected_c_over_n0_dbhz",
+    [
+        (0, 0, 0),
+        (10, 0, 10),
+        (0, 10, -10),
+        (-100, -200, 100),
+        (-120, -200, 80),
+        (-98.0314, -203.9752, 105.9438),
+    ],
+)
+def test_c_over_n0_db(
+    carrier_power_dbw, noise_spectral_density_dbw_per_hz, expected_c_over_n0_dbhz
+):
+    assert metrics.c_over_n0_dbhz(
+        carrier_power_dbw, noise_spectral_density_dbw_per_hz
+    ) == pytest.approx(expected_c_over_n0_dbhz, abs=1e-4)
+
+
 # Invalid input testing
 
 
@@ -69,6 +125,17 @@ def test_snr_db(signal_power_dbw, noise_power_dbw, expected_snr_db):
 def test_snr_linear_invalid_input(signal_power_w, noise_power_w):
     with pytest.raises(ValueError):
         metrics.snr_linear(signal_power_w, noise_power_w)
+
+
+@pytest.mark.parametrize(
+    "carrier_power_w, noise_spectral_density_watt_per_hz",
+    [(0, 1e-21), (-1, 1e-21), (1e-10, 0), (1e-10, -1)],
+)
+def test_c_over_n0_linear_invalid_input(
+    carrier_power_w, noise_spectral_density_watt_per_hz
+):
+    with pytest.raises(ValueError):
+        metrics.c_over_n0_linear(carrier_power_w, noise_spectral_density_watt_per_hz)
 
 
 # Mathemmatical poroperty testing
@@ -167,3 +234,147 @@ def test_signal_noise_equality_property_db(signal_power_dbw, noise_power_dbw):
     snr_db = metrics.snr_db(signal_power_dbw, signal_power_dbw)
 
     assert snr_db == pytest.approx(0.0, abs=1e-4)
+
+
+@pytest.mark.parametrize(
+    "carrier_power_w, noise_spectral_density_watt_per_hz", C_OVER_N0_LINEAR_SCENARIOS
+)
+def test_double_carrier_power_linear(
+    carrier_power_w, noise_spectral_density_watt_per_hz
+):
+    initial_c_over_n0_linear = metrics.c_over_n0_linear(
+        carrier_power_w, noise_spectral_density_watt_per_hz
+    )
+
+    new_c_over_n0_linear = metrics.c_over_n0_linear(
+        2 * carrier_power_w, noise_spectral_density_watt_per_hz
+    )
+
+    assert new_c_over_n0_linear == pytest.approx(
+        2 * initial_c_over_n0_linear, rel=1e-6, abs=0.0
+    )
+
+
+@pytest.mark.parametrize(
+    "carrier_power_dbw, noise_spectral_density_dbw_per_hz", C_OVER_N0_DBHZ_SCENARIOS
+)
+def test_double_carrier_power_db(carrier_power_dbw, noise_spectral_density_dbw_per_hz):
+    initial_c_over_n0_dbhz = metrics.c_over_n0_dbhz(
+        carrier_power_dbw, noise_spectral_density_dbw_per_hz
+    )
+
+    new_c_over_n0_dbhz = metrics.c_over_n0_dbhz(
+        carrier_power_dbw + 10 * math.log10(2),
+        noise_spectral_density_dbw_per_hz,
+    )
+
+    assert new_c_over_n0_dbhz - initial_c_over_n0_dbhz == pytest.approx(
+        3.0103, abs=1e-4
+    )
+
+
+@pytest.mark.parametrize(
+    "carrier_power_w, noise_spectral_density_watt_per_hz", C_OVER_N0_LINEAR_SCENARIOS
+)
+def test_double_noise_spectral_density_linear(
+    carrier_power_w, noise_spectral_density_watt_per_hz
+):
+    initial_c_over_n0_linear = metrics.c_over_n0_linear(
+        carrier_power_w, noise_spectral_density_watt_per_hz
+    )
+
+    new_c_over_n0_linear = metrics.c_over_n0_linear(
+        carrier_power_w, 2 * noise_spectral_density_watt_per_hz
+    )
+
+    assert new_c_over_n0_linear == pytest.approx(
+        0.5 * initial_c_over_n0_linear, rel=1e-6, abs=0.0
+    )
+
+
+@pytest.mark.parametrize(
+    "carrier_power_dbw, noise_spectral_density_dbw_per_hz", C_OVER_N0_DBHZ_SCENARIOS
+)
+def test_double_noise_spectral_density_db(
+    carrier_power_dbw, noise_spectral_density_dbw_per_hz
+):
+    initial_c_over_n0_dbhz = metrics.c_over_n0_dbhz(
+        carrier_power_dbw, noise_spectral_density_dbw_per_hz
+    )
+
+    new_c_over_n0_dbhz = metrics.c_over_n0_dbhz(
+        carrier_power_dbw,
+        noise_spectral_density_dbw_per_hz + 10 * math.log10(2),
+    )
+
+    assert new_c_over_n0_dbhz - initial_c_over_n0_dbhz == pytest.approx(
+        -3.0103, abs=1e-4
+    )
+
+
+@pytest.mark.parametrize(
+    "carrier_power_w, noise_spectral_density_watt_per_hz", C_OVER_N0_LINEAR_SCENARIOS
+)
+@pytest.mark.parametrize(
+    "factor",
+    [0.1, 2, 10],
+)
+def test_c_over_n0_scaling_property_linear(
+    carrier_power_w, noise_spectral_density_watt_per_hz, factor
+):
+    initial_c_over_n0_linear = metrics.c_over_n0_linear(
+        carrier_power_w, noise_spectral_density_watt_per_hz
+    )
+
+    new_c_over_n0_linear = metrics.c_over_n0_linear(
+        factor * carrier_power_w, factor * noise_spectral_density_watt_per_hz
+    )
+
+    assert new_c_over_n0_linear == pytest.approx(
+        initial_c_over_n0_linear, rel=1e-6, abs=0.0
+    )
+
+
+@pytest.mark.parametrize(
+    "carrier_power_w, noise_spectral_density_watt_per_hz", C_OVER_N0_LINEAR_SCENARIOS
+)
+def test_c_over_n0_consistency_between_linear_and_db(
+    carrier_power_w, noise_spectral_density_watt_per_hz
+):
+    c_over_n0_linear = metrics.c_over_n0_linear(
+        carrier_power_w, noise_spectral_density_watt_per_hz
+    )
+
+    c_over_n0_dbhz = metrics.c_over_n0_dbhz(
+        units.watt_to_dbw(carrier_power_w),
+        units.watt_to_dbw(noise_spectral_density_watt_per_hz),
+    )
+
+    assert c_over_n0_dbhz == pytest.approx(
+        units.linear_to_db(c_over_n0_linear), abs=1e-6
+    )
+
+
+@pytest.mark.parametrize(
+    "carrier_power_dbw, noise_spectral_density_dbw_per_hz",
+    C_OVER_N0_DBHZ_SCENARIOS,
+)
+def test_c_over_n0_consistency_between_db_and_linear(
+    carrier_power_dbw,
+    noise_spectral_density_dbw_per_hz,
+):
+    c_over_n0_dbhz = metrics.c_over_n0_dbhz(
+        carrier_power_dbw,
+        noise_spectral_density_dbw_per_hz,
+    )
+
+    c_over_n0_linear = metrics.c_over_n0_linear(
+        units.dbw_to_watt(carrier_power_dbw),
+        units.db_to_linear(noise_spectral_density_dbw_per_hz),
+    )
+
+    assert c_over_n0_linear == pytest.approx(
+        units.db_to_linear(c_over_n0_dbhz),
+        rel=1e-6,
+        abs=0.0,
+    )
