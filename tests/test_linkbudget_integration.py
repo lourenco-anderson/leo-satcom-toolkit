@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from leo_satcom.linkbudget import (
@@ -233,3 +235,101 @@ def test_leo_link_carrier_to_noise_sensity():
     )
     # Verify C/N0
     assert cn0_dbhz == pytest.approx(expected_cn0_dbhz, abs=1e-4)
+
+
+def test_leo_link_energy_per_bit():
+    # Scenario configuration
+    distance_m = 600e3
+    frequency_hz = 2e9
+
+    tx_power_w = 10
+    tx_antenna_gain_dbi = 30
+    tx_loss_db = 2
+
+    rx_antenna_gain_dbi = 20
+    rx_loss_db = 2
+
+    temperature_k = 290
+    bit_rate_bps = 40e6
+
+    expected_eb_over_n0_db = 29.9232
+
+    # Calculate EIRP
+    eirp_dbw = transmitter.eirp_dbw(tx_power_w, tx_antenna_gain_dbi, tx_loss_db)
+
+    # Calculate free-space path loss
+    path_loss_db = propagation.free_space_path_loss_db(distance_m, frequency_hz)
+
+    # Calculate received power
+    received_power_dbw = receiver.received_power_dbw(
+        eirp_dbw, path_loss_db, rx_antenna_gain_dbi, rx_loss_db
+    )
+
+    # Calculate noise spectral density
+    noise_spectral_density_dbw_per_hz = noise.noise_spectral_density_dbw_per_hz(
+        temperature_k
+    )
+    # Calculate C/N0
+    cn0_dbhz = metrics.c_over_n0_dbhz(
+        received_power_dbw, noise_spectral_density_dbw_per_hz
+    )
+
+    # Calculate Eb/N0
+    eb_over_n0_db = metrics.eb_over_n0_db(cn0_dbhz, bit_rate_bps)
+
+    # Verify Eb/N0
+    assert eb_over_n0_db == pytest.approx(expected_eb_over_n0_db, abs=1e-4)
+
+
+def test_leo_link_SNR_energy_per_bit_consistency():
+    # Scenario configuration
+    distance_m = 600e3
+    frequency_hz = 2e9
+
+    tx_power_w = 10
+    tx_antenna_gain_dbi = 30
+    tx_loss_db = 2
+
+    rx_antenna_gain_dbi = 20
+    rx_loss_db = 2
+
+    temperature_k = 290
+    bit_rate_bps = 40e6
+
+    bandwidth_hz = 20e6
+
+    # Calculate EIRP
+    eirp_dbw = transmitter.eirp_dbw(tx_power_w, tx_antenna_gain_dbi, tx_loss_db)
+
+    # Calculate free-space path loss
+    path_loss_db = propagation.free_space_path_loss_db(distance_m, frequency_hz)
+
+    # Calculate received power
+    received_power_dbw = receiver.received_power_dbw(
+        eirp_dbw, path_loss_db, rx_antenna_gain_dbi, rx_loss_db
+    )
+
+    # Calculate noise power
+    noise_power_dbw = noise.thermal_noise_dbw(temperature_k, bandwidth_hz)
+
+    # Calculate SNR
+    snr_db = metrics.snr_db(received_power_dbw, noise_power_dbw)
+
+    # Calculate noise spectral density
+    noise_spectral_density_dbw_per_hz = noise.noise_spectral_density_dbw_per_hz(
+        temperature_k
+    )
+
+    # Calculate C/N0
+    cn0_dbhz = metrics.c_over_n0_dbhz(
+        received_power_dbw, noise_spectral_density_dbw_per_hz
+    )
+
+    # Calculate Eb/N0 from C/N0 and bit rate
+    eb_over_n0_db = metrics.eb_over_n0_db(cn0_dbhz, bit_rate_bps)
+
+    # Verify that SNR and Eb/N0 are consistent within a reasonable tolerance.
+    assert eb_over_n0_db == pytest.approx(
+        snr_db + 10 * math.log10(bandwidth_hz / bit_rate_bps),
+        abs=1e-4,
+    )

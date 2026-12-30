@@ -40,6 +40,28 @@ C_OVER_N0_DBHZ_SCENARIOS = [
     (-120, -200),
     (-98.0314, -203.9752),
 ]
+
+EB_OVER_N0_LINEAR_SCENARIOS = [
+    (1, 1),
+    (10, 1),
+    (1, 10),
+    (1e10, 1e6),
+    (5e8, 1e6),
+    (2e6, 4e6),
+    (1e9, 10e6),
+]
+
+EB_OVER_N0_DB_SCENARIOS = [
+    (0, 1),
+    (10, 1),
+    (0, 10),
+    (100, 1e6),
+    (90, 10e6),
+    (80, 100e6),
+    (70, 100e6),
+    (105.9438, 40e6),
+]
+
 # Reference-value testing
 
 
@@ -115,6 +137,43 @@ def test_c_over_n0_db(
     ) == pytest.approx(expected_c_over_n0_dbhz, abs=1e-4)
 
 
+@pytest.mark.parametrize(
+    "c_over_n0_hz, bit_rate_bps, expected_eb_over_n0_linear",
+    [
+        (1, 1, 1),
+        (10, 1, 10),
+        (1, 10, 0.1),
+        (1e10, 1e6, 1e4),
+        (5e8, 1e6, 500),
+        (2e6, 4e6, 0.5),
+        (1e9, 10e6, 100),
+    ],
+)
+def test_eb_over_n0_linear(c_over_n0_hz, bit_rate_bps, expected_eb_over_n0_linear):
+    assert metrics.eb_over_n0_linear(c_over_n0_hz, bit_rate_bps) == pytest.approx(
+        expected_eb_over_n0_linear, rel=1e-6, abs=0.0
+    )
+
+
+@pytest.mark.parametrize(
+    "c_over_n0_dbhz, bit_rate_bps, expected_eb_over_n0_db",
+    [
+        (0, 1, 0),
+        (10, 1, 10),
+        (0, 10, -10),
+        (100, 1e6, 40),
+        (90, 10e6, 20),
+        (80, 100e6, 0),
+        (70, 100e6, -10),
+        (105.9438, 40e6, 29.9232),
+    ],
+)
+def test_eb_over_n0_db(c_over_n0_dbhz, bit_rate_bps, expected_eb_over_n0_db):
+    assert metrics.eb_over_n0_db(c_over_n0_dbhz, bit_rate_bps) == pytest.approx(
+        expected_eb_over_n0_db, abs=1e-4
+    )
+
+
 # Invalid input testing
 
 
@@ -136,6 +195,24 @@ def test_c_over_n0_linear_invalid_input(
 ):
     with pytest.raises(ValueError):
         metrics.c_over_n0_linear(carrier_power_w, noise_spectral_density_watt_per_hz)
+
+
+@pytest.mark.parametrize(
+    "c_over_n0_hz, bit_rate_bps",
+    [(0, 1e6), (-1, 1e6), (1e10, 0), (1e10, -1)],
+)
+def test_eb_over_n0_linear_invalid_input(c_over_n0_hz, bit_rate_bps):
+    with pytest.raises(ValueError):
+        metrics.eb_over_n0_linear(c_over_n0_hz, bit_rate_bps)
+
+
+@pytest.mark.parametrize(
+    "c_over_n0_dbhz, bit_rate_bps",
+    [(100, 0), (100, -1)],
+)
+def test_eb_over_n0_db_invalid_input(c_over_n0_dbhz, bit_rate_bps):
+    with pytest.raises(ValueError):
+        metrics.eb_over_n0_db(c_over_n0_dbhz, bit_rate_bps)
 
 
 # Mathemmatical poroperty testing
@@ -377,4 +454,148 @@ def test_c_over_n0_consistency_between_db_and_linear(
         units.db_to_linear(c_over_n0_dbhz),
         rel=1e-6,
         abs=0.0,
+    )
+
+
+@pytest.mark.parametrize(
+    "c_over_n0_hz, bit_rate_bps",
+    EB_OVER_N0_LINEAR_SCENARIOS,
+)
+def test_double_carrier_power_eb_over_n0_linear(c_over_n0_hz, bit_rate_bps):
+    initial_eb_over_n0_linear = metrics.eb_over_n0_linear(
+        c_over_n0_hz,
+        bit_rate_bps,
+    )
+
+    new_eb_over_n0_linear = metrics.eb_over_n0_linear(2 * c_over_n0_hz, bit_rate_bps)
+
+    assert new_eb_over_n0_linear == pytest.approx(
+        2 * initial_eb_over_n0_linear, rel=1e-6, abs=0.0
+    )
+
+
+@pytest.mark.parametrize(
+    "c_over_n0_dbhz, bit_rate_bps",
+    EB_OVER_N0_DB_SCENARIOS,
+)
+def test_double_carrier_power_eb_over_n0_db(c_over_n0_dbhz, bit_rate_bps):
+    initial_eb_over_n0_db = metrics.eb_over_n0_db(
+        c_over_n0_dbhz,
+        bit_rate_bps,
+    )
+
+    new_eb_over_n0_db = metrics.eb_over_n0_db(
+        c_over_n0_dbhz + 10 * math.log10(2), bit_rate_bps
+    )
+
+    assert new_eb_over_n0_db - initial_eb_over_n0_db == pytest.approx(3.0103, abs=1e-4)
+
+
+@pytest.mark.parametrize(
+    "c_over_n0_hz, bit_rate_bps",
+    EB_OVER_N0_LINEAR_SCENARIOS,
+)
+def test_double_bit_rate_eb_over_n0_linear(c_over_n0_hz, bit_rate_bps):
+    initial_eb_over_n0_linear = metrics.eb_over_n0_linear(
+        c_over_n0_hz,
+        bit_rate_bps,
+    )
+
+    new_eb_over_n0_linear = metrics.eb_over_n0_linear(c_over_n0_hz, 2 * bit_rate_bps)
+
+    assert new_eb_over_n0_linear == pytest.approx(
+        0.5 * initial_eb_over_n0_linear, rel=1e-6, abs=0.0
+    )
+
+
+@pytest.mark.parametrize(
+    "c_over_n0_dbhz, bit_rate_bps",
+    EB_OVER_N0_DB_SCENARIOS,
+)
+def test_double_bit_rate_eb_over_n0_db(c_over_n0_dbhz, bit_rate_bps):
+    initial_eb_over_n0_db = metrics.eb_over_n0_db(
+        c_over_n0_dbhz,
+        bit_rate_bps,
+    )
+
+    new_eb_over_n0_db = metrics.eb_over_n0_db(c_over_n0_dbhz, 2 * bit_rate_bps)
+
+    assert new_eb_over_n0_db - initial_eb_over_n0_db == pytest.approx(-3.0103, abs=1e-4)
+
+
+@pytest.mark.parametrize(
+    "c_over_n0_hz, bit_rate_bps",
+    EB_OVER_N0_LINEAR_SCENARIOS,
+)
+@pytest.mark.parametrize(
+    "factor",
+    [0.1, 2, 10],
+)
+def test_eb_over_n0_scaling_property_linear(c_over_n0_hz, bit_rate_bps, factor):
+    initial_eb_over_n0_linear = metrics.eb_over_n0_linear(
+        c_over_n0_hz,
+        bit_rate_bps,
+    )
+
+    new_eb_over_n0_linear = metrics.eb_over_n0_linear(
+        factor * c_over_n0_hz, factor * bit_rate_bps
+    )
+
+    assert new_eb_over_n0_linear == pytest.approx(
+        initial_eb_over_n0_linear, rel=1e-6, abs=0.0
+    )
+
+
+@pytest.mark.parametrize(
+    "c_over_n0_dbhz, bit_rate_bps",
+    EB_OVER_N0_DB_SCENARIOS,
+)
+@pytest.mark.parametrize(
+    "factor",
+    [0.1, 2, 10],
+)
+def test_eb_over_n0_scaling_property_db(c_over_n0_dbhz, bit_rate_bps, factor):
+    initial_eb_over_n0_db = metrics.eb_over_n0_db(
+        c_over_n0_dbhz,
+        bit_rate_bps,
+    )
+
+    new_eb_over_n0_db = metrics.eb_over_n0_db(
+        c_over_n0_dbhz + 10 * math.log10(factor), bit_rate_bps * factor
+    )
+
+    assert new_eb_over_n0_db == pytest.approx(initial_eb_over_n0_db, abs=1e-4)
+
+
+@pytest.mark.parametrize(
+    "c_over_n0_hz, bit_rate_bps",
+    EB_OVER_N0_LINEAR_SCENARIOS,
+)
+def test_eb_over_n0_consistency_between_linear_and_db(c_over_n0_hz, bit_rate_bps):
+    eb_over_n0_linear = metrics.eb_over_n0_linear(c_over_n0_hz, bit_rate_bps)
+
+    eb_over_n0_db = metrics.eb_over_n0_db(
+        units.linear_to_db(c_over_n0_hz),
+        bit_rate_bps,
+    )
+
+    assert eb_over_n0_db == pytest.approx(
+        units.linear_to_db(eb_over_n0_linear), abs=1e-6
+    )
+
+
+@pytest.mark.parametrize(
+    "c_over_n0_dbhz, bit_rate_bps",
+    EB_OVER_N0_DB_SCENARIOS,
+)
+def test_eb_over_n0_consistency_between_db_and_linear(c_over_n0_dbhz, bit_rate_bps):
+    eb_over_n0_db = metrics.eb_over_n0_db(c_over_n0_dbhz, bit_rate_bps)
+
+    eb_over_n0_linear = metrics.eb_over_n0_linear(
+        units.db_to_linear(c_over_n0_dbhz),
+        bit_rate_bps,
+    )
+
+    assert eb_over_n0_linear == pytest.approx(
+        units.db_to_linear(eb_over_n0_db), rel=1e-6, abs=0.0
     )
