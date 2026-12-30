@@ -1,3 +1,6 @@
+import math
+
+
 def snr_linear(signal_power_w: float, noise_power_w: float) -> float:
     """Calculate the signal-to-noise ratio in linear scale.
 
@@ -68,3 +71,41 @@ def c_over_n0_dbhz(
         Carrier-to-noise density ratio in db-Hz.
     """
     return carrier_power_dbw - noise_spectral_density_dbw_per_hz
+
+
+def eb_over_n0_linear(
+    c_over_n0_hz: float,
+    bit_rate_bps: float,
+) -> float:
+    """Calculate the energy per bit to noise density ratio in linear scale.
+
+    Args:
+        c_over_n0_hz: Strictly positive carrier-to-noise density ratio in hertz.
+        bit_rate_bps: Strictly positive bit rate in bits per second.
+
+    Returns:
+        Energy-per-bit-to-noise density ratio in linear scale.
+    """
+    if c_over_n0_hz <= 0:
+        raise ValueError("Carrier-to-noise density ratio must be strictly positive.")
+    if bit_rate_bps <= 0:
+        raise ValueError("Bit rate must be strictly positive.")
+    return c_over_n0_hz / bit_rate_bps
+
+
+def eb_over_n0_db(
+    c_over_n0_dbhz: float,
+    bit_rate_bps: float,
+) -> float:
+    """Calculate the energy per bit to noise density ratio in decibels.
+
+    Args:
+        c_over_n0_dbhz: Carrier-to-noise density ratio in decibel hertz.
+        bit_rate_bps: Strictly positive bit rate in bits per second.
+
+    Returns:
+        Energy-per-bit-to-noise density ratio in decibels.
+    """
+    if bit_rate_bps <= 0:
+        raise ValueError("Bit rate must be strictly positive.")
+    return c_over_n0_dbhz - 10 * math.log10(bit_rate_bps)
