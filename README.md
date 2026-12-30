@@ -25,11 +25,11 @@ This project is a Python-based toolkit for satellite communications. It focuses 
 - [x] Thermal noise power estimation
 - [x] Noise power spectral density
 - [x] Unit and integration testing
+- [X] Signal-to-noise ratio (SNR)
+- [X] Carrier-to-noise density ratio (C/N0)
 
 ### Planned
 
-- [ ] Signal-to-noise ratio (SNR)
-- [ ] Carrier-to-noise density ratio (C/N0)
 - [ ] Energy per bit to noise density ratio (Eb/N0)
 - [ ] Link margin analysis
 - [ ] Integrated link budget analysis
@@ -49,6 +49,8 @@ leo-satcom-toolkit/
 ├── .github/
 │   └── workflows/             # Continuous integration
 ├── docs/                      # Technical documentation
+│   └── examples/
+│       └── basic_leo_link.py  # Basic example
 ├── src/
 │   └── leo_satcom/
 │       ├── common/
@@ -133,6 +135,7 @@ from leo_satcom.linkbudget import (
     transmitter,
     receiver,
     noise,
+    metrics
 )
 
 # Link configuration
@@ -173,18 +176,37 @@ received_power_dbw = receiver.received_power_dbw(
     rx_loss_db,
 )
 
+# Calculate noise spectral density
+noise_spectral_density_dbw_per_hz = (
+    noise.noise_spectral_density_dbw_per_hz(temperature_k)
+)
+
 # Calculate thermal noise power
 noise_dbw = noise.thermal_noise_dbw(
     temperature_k,
     bandwidth_hz,
 )
 
+# Calculate carrier-to-noise density ratio
+cn0_dbhz = metrics.c_over_n0_dbhz(
+        received_power_dbw, noise_spectral_density_dbw_per_hz
+    )
+
+# Calculate signal-to-noise ratio
+snr_db = metrics.snr_db(
+  received_power_dbw, noise_dbw
+  )
+
 # Display results
 print(f"EIRP: {eirp_dbw:.2f} dBW")
 print(f"Free-space path loss: {fspl_db:.2f} dB")
 print(f"Received power: {received_power_dbw:.2f} dBW")
 print(f"Thermal noise power: {noise_dbw:.2f} dBW")
+print(f"Noise spectral density: {noise_spectral_density_dbw_per_hz:.2f} dBW/Hz")
+print(f"Carrier-to-noise ratio: {cn0_dbhz:.2f} dBHz")
+print(f"Signal-to-noise ratio: {snr_db:.2f} dB")
 ```
+
 
 Expected output:
 

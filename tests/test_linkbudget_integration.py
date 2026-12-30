@@ -193,3 +193,43 @@ def test_leo_link_snr_bandwidth_property():
 
     # Verify the SNR
     assert new_snr_db - initial_snr_db == pytest.approx(-3.0103, abs=1e-4)
+
+
+def test_leo_link_carrier_to_noise_sensity():
+    # Scenario configuration
+    distance_m = 600e3
+    frequency_hz = 2e9
+
+    tx_power_w = 10
+    tx_antenna_gain_dbi = 30
+    tx_loss_db = 2
+
+    rx_antenna_gain_dbi = 20
+    rx_loss_db = 2
+
+    temperature_k = 290
+
+    expected_cn0_dbhz = 105.9438
+
+    # Calculate EIRP
+    eirp_dbw = transmitter.eirp_dbw(tx_power_w, tx_antenna_gain_dbi, tx_loss_db)
+
+    # Calculate free-space path loss
+    path_loss_db = propagation.free_space_path_loss_db(distance_m, frequency_hz)
+
+    # Calculate received carrier power
+    received_carrier_power_dbw = receiver.received_power_dbw(
+        eirp_dbw, path_loss_db, rx_antenna_gain_dbi, rx_loss_db
+    )
+
+    # Calculate noise spectral density
+    noise_spectral_density_dbw_per_hz = noise.noise_spectral_density_dbw_per_hz(
+        temperature_k
+    )
+
+    # Calculate C/N0
+    cn0_dbhz = metrics.c_over_n0_dbhz(
+        received_carrier_power_dbw, noise_spectral_density_dbw_per_hz
+    )
+    # Verify C/N0
+    assert cn0_dbhz == pytest.approx(expected_cn0_dbhz, abs=1e-4)
