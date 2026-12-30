@@ -109,3 +109,42 @@ def eb_over_n0_db(
     if bit_rate_bps <= 0:
         raise ValueError("Bit rate must be strictly positive.")
     return c_over_n0_dbhz - 10 * math.log10(bit_rate_bps)
+
+
+def link_margin_db(
+    available_metric_db: float,
+    required_metric_db: float,
+) -> float:
+    """Calculate the link margin in decibels.
+
+    Args:
+        available_metric_db: Available metric in decibels.
+        required_metric_db: Required metric in decibels.
+
+    Returns:
+        Link margin in decibels.
+    """
+    return available_metric_db - required_metric_db
+
+
+def meets_link_requirements(
+    available_metric_db: float,
+    required_metric_db: float,
+    minimum_margin_db: float = 0.0,
+) -> bool:
+    """Determine if the link meets the requirements.
+
+    Args:
+        available_metric_db: Available metric in decibels.
+        required_metric_db: Required metric in decibels.
+        minimum_margin_db: Non-negative minimum required link margin in decibels.
+
+    Returns:
+        True if the link meets the requirements, False otherwise.
+
+    Raises:
+        ValueError: If the minimum margin is negative.
+    """
+    if minimum_margin_db < 0:
+        raise ValueError("Minimum margin must be non-negative.")
+    return link_margin_db(available_metric_db, required_metric_db) >= minimum_margin_db

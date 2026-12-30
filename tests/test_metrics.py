@@ -62,6 +62,17 @@ EB_OVER_N0_DB_SCENARIOS = [
     (105.9438, 40e6),
 ]
 
+
+LINK_MARGIN_DB_SCENARIOS = [
+    (15, 10),
+    (10, 10),
+    (7, 10),
+    (-5, -10),
+    (-10, -5),
+    (29.9232, 10),
+]
+
+
 # Reference-value testing
 
 
@@ -174,6 +185,48 @@ def test_eb_over_n0_db(c_over_n0_dbhz, bit_rate_bps, expected_eb_over_n0_db):
     )
 
 
+@pytest.mark.parametrize(
+    "available_metric_db, required_metric_db, expected_link_margin_db",
+    [
+        (15, 10, 5),
+        (10, 10, 0),
+        (8, 10, -2),
+        (-3, -5, 2),
+        (-5, -3, -2),
+        (12.5, 10.2, 2.3),
+    ],
+)
+def test_link_margin_db(
+    available_metric_db, required_metric_db, expected_link_margin_db
+):
+    assert metrics.link_margin_db(
+        available_metric_db, required_metric_db
+    ) == pytest.approx(expected_link_margin_db, abs=1e-4)
+
+
+@pytest.mark.parametrize(
+    "available_metric_db, required_metric_db, minimum_margin_db, expected_result",
+    [
+        (15, 10, 0, True),
+        (10, 10, 0, True),
+        (8, 10, 0, False),
+        (15, 10, 3, True),
+        (15, 10, 5, True),
+        (15, 10, 6, False),
+        (-3, -5, 2, True),
+    ],
+)
+def test_meets_link_requirements(
+    available_metric_db, required_metric_db, minimum_margin_db, expected_result
+):
+    assert (
+        metrics.meets_link_requirements(
+            available_metric_db, required_metric_db, minimum_margin_db
+        )
+        is expected_result
+    )
+
+
 # Invalid input testing
 
 
@@ -215,7 +268,28 @@ def test_eb_over_n0_db_invalid_input(c_over_n0_dbhz, bit_rate_bps):
         metrics.eb_over_n0_db(c_over_n0_dbhz, bit_rate_bps)
 
 
-# Mathemmatical poroperty testing
+@pytest.mark.parametrize(
+    "available_metric_db, required_metric_db, minimum_margin_db",
+    [
+        (15, 10, -1),
+        (15, 10, -3),
+        (-5, -10, -1),
+    ],
+)
+def test_meets_link_requirements_invalid_input(
+    available_metric_db,
+    required_metric_db,
+    minimum_margin_db,
+):
+    with pytest.raises(ValueError):
+        metrics.meets_link_requirements(
+            available_metric_db,
+            required_metric_db,
+            minimum_margin_db,
+        )
+
+
+# Mathemmatical property testing
 
 
 @pytest.mark.parametrize("signal_power_w, noise_power_w", SNR_LINEAR_SCENARIOS)
@@ -599,3 +673,109 @@ def test_eb_over_n0_consistency_between_db_and_linear(c_over_n0_dbhz, bit_rate_b
     assert eb_over_n0_linear == pytest.approx(
         units.db_to_linear(eb_over_n0_db), rel=1e-6, abs=0.0
     )
+
+
+@pytest.mark.parametrize(
+    "available_metric_db, required_metric_db",
+    LINK_MARGIN_DB_SCENARIOS,
+)
+def test_augment_available_metric_link_margin_db(
+    available_metric_db, required_metric_db
+):
+    delta = 3
+    initial_link_margin_db = metrics.link_margin_db(
+        available_metric_db, required_metric_db
+    )
+
+    new_link_margin_db = metrics.link_margin_db(
+        available_metric_db + delta, required_metric_db
+    )
+
+    assert new_link_margin_db == pytest.approx(initial_link_margin_db + delta, abs=1e-4)
+
+
+@pytest.mark.parametrize(
+    "available_metric_db, required_metric_db",
+    LINK_MARGIN_DB_SCENARIOS,
+)
+def test_augment_required_metric_link_margin_db(
+    available_metric_db, required_metric_db
+):
+    delta = 5
+    initial_link_margin_db = metrics.link_margin_db(
+        available_metric_db, required_metric_db
+    )
+
+    new_link_margin_db = metrics.link_margin_db(
+        available_metric_db, required_metric_db + delta
+    )
+
+    assert new_link_margin_db == pytest.approx(initial_link_margin_db - delta, abs=1e-4)
+
+
+@pytest.mark.parametrize(
+    "available_metric_db, required_metric_db",
+    LINK_MARGIN_DB_SCENARIOS,
+)
+def test_augment_both_metrics_link_margin_db(available_metric_db, required_metric_db):
+    delta = 2
+    initial_link_margin_db = metrics.link_margin_db(
+        available_metric_db, required_metric_db
+    )
+
+    new_link_margin_db = metrics.link_margin_db(
+        available_metric_db + delta, required_metric_db + delta
+    )
+
+    assert new_link_margin_db == pytest.approx(initial_link_margin_db, abs=1e-4)
+
+
+@pytest.mark.parametrize(
+    "available_metric_db, required_metric_db",
+    LINK_MARGIN_DB_SCENARIOS,
+)
+def test_equality_of_metrics_link_margin_db(available_metric_db, required_metric_db):
+    initial_link_margin_db = metrics.link_margin_db(
+        available_metric_db, available_metric_db
+    )
+
+    assert initial_link_margin_db == pytest.approx(0.0, abs=1e-4)
+
+
+@pytest.mark.parametrize(
+    "available_metric_db, required_metric_db, minimum_margin_db, expected_result",
+    [
+        (12.999999, 10.0, 3, False),
+        (13.0, 10.0, 3, True),
+        (13.000001, 10.0, 3, True),
+    ],
+)
+def test_meets_link_requirements_boundary_conditions(
+    available_metric_db, required_metric_db, minimum_margin_db, expected_result
+):
+    result = metrics.meets_link_requirements(
+        available_metric_db, required_metric_db, minimum_margin_db
+    )
+
+    assert result is expected_result
+
+
+# Default parameter testing
+
+
+@pytest.mark.parametrize(
+    "available_metric_db, required_metric_db",
+    LINK_MARGIN_DB_SCENARIOS,
+)
+def test_meets_link_requirements_default_parameter(
+    available_metric_db, required_metric_db
+):
+    initial_result = metrics.meets_link_requirements(
+        available_metric_db, required_metric_db
+    )
+
+    new_result = metrics.meets_link_requirements(
+        available_metric_db, required_metric_db, minimum_margin_db=0
+    )
+
+    assert new_result is initial_result

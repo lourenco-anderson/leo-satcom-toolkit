@@ -28,10 +28,10 @@ This project is a Python-based toolkit for satellite communications. It focuses 
 - [X] Signal-to-noise ratio (SNR)
 - [X] Carrier-to-noise density ratio (C/N0)
 - [X] Energy per bit to noise density ratio (Eb/N0)
+- [X] Link margin analysis
 
 ### Planned
 
-- [ ] Link margin analysis
 - [ ] Integrated link budget analysis
 - [ ] Orbital geometry
 - [ ] Doppler shift estimation
